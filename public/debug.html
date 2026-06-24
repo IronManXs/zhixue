@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+<head><title>API Debug</title></head>
+<body style="background:#111;color:#eee;font-family:monospace;padding:20px">
+  <h2>🔍 API 诊断</h2>
+  <pre id="log"></pre>
+  <script src="/shared/api.js"></script>
+  <script>
+    const log = document.getElementById('log');
+    function add(msg) { log.textContent += msg + '\n'; }
+
+    add('1. 检查 token...');
+    const token = getToken();
+    if (token) add('   ✓ token 存在: ' + token.slice(0,20) + '...');
+    else add('   ✗ token 不存在');
+
+    add('2. 检查 user...');
+    const user = getUser();
+    if (user) add('   ✓ user: ' + JSON.stringify(user));
+    else add('   ✗ user 不存在');
+
+    if (!token || !user) {
+      add('3. ⚠ 未登录，请先登录');
+      add('   跳转到登录页...');
+      // don't actually redirect so we can see the output
+      return;
+    }
+
+    add('3. 调用 teacher.maps()...');
+    teacher.maps().then(maps => {
+      add('   ✓ 返回 ' + maps.length + ' 个地图');
+      if (maps.length > 0) {
+        add('   地图: ' + maps.map(m => m.name + '(id=' + m.id + ')').join(', '));
+        add('4. 调用 teacher.nodes(' + maps[0].id + ')...');
+        return teacher.nodes(maps[0].id);
+      } else {
+        add('   ✗ 地图列表为空');
+        return null;
+      }
+    }).then(nodes => {
+      if (nodes) {
+        add('   ✓ 返回 ' + nodes.length + ' 个节点');
+        if (nodes.length > 0) {
+          add('   节点: ' + nodes.slice(0,3).map(n => n.knowledge_point).join(', ') + '...');
+          add('   章节分组:');
+          const groups = {};
+          for (const n of nodes) {
+            if (!groups[n.chapter]) groups[n.chapter] = 0;
+            groups[n.chapter]++;
+          }
+          for (const [ch, cnt] of Object.entries(groups)) {
+            add('     📂 ' + ch + ' (' + cnt + ' 节点)');
+          }
+        }
+      }
+      add('\n✅ 诊断完成');
+    }).catch(err => {
+      add('✗ 错误: ' + err.message);
+    });
+  </script>
+</body>
+</html>

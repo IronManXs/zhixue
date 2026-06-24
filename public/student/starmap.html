@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>知识星空 — 智学系统</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/shared/theme.css">
+  <link rel="stylesheet" href="starmap.css">
+</head>
+<body>
+  <!-- 顶栏 -->
+  <header class="topbar">
+    <div class="topbar-title">✦ 智学系统</div>
+    <div class="topbar-right">
+      <span style="font-size:13px;color:var(--text-secondary)" id="userInfo"></span>
+      <div class="avatar" id="userAvatar">学</div>
+      <button class="btn btn-ghost" onclick="logout()" style="font-size:13px">退出</button>
+    </div>
+  </header>
+
+  <!-- 主体：星空图 -->
+  <div class="starmap-container">
+    <canvas id="starmapCanvas"></canvas>
+
+    <!-- 星空图上的浮动信息 -->
+    <div class="starmap-tooltip glass" id="tooltip" style="display:none"></div>
+
+    <!-- 加载指示 -->
+    <div class="starmap-loading" id="loading">
+      <div class="loading-spinner"></div>
+      <div>加载星空图...</div>
+    </div>
+  </div>
+
+  <!-- 底部操作栏 -->
+  <div class="bottom-bar glass" id="bottomBar" style="display:none">
+    <div class="bottom-bar-left">
+      <div class="node-chapter" id="nodeChapter"></div>
+      <div class="node-name" id="nodeName"></div>
+    </div>
+    <div class="bottom-bar-center">
+      <span class="badge badge-info" id="nodeDifficulty">难度：中等</span>
+      <span class="badge" id="nodeMastery">掌握度：--</span>
+      <span class="badge" id="nodeQuestionCount">题目：--</span>
+    </div>
+    <div class="bottom-bar-right" style="display:flex;align-items:center;gap:8px">
+      <div style="display:flex;gap:4px;font-size:12px">
+        <span class="diff-btn" data-diff="简单" onclick="toggleDifficulty('简单')">简单</span>
+        <span class="diff-btn" data-diff="中等" onclick="toggleDifficulty('中等')">中等</span>
+        <span class="diff-btn" data-diff="困难" onclick="toggleDifficulty('困难')">困难</span>
+      </div>
+      <button class="btn btn-primary" id="btnAnswer" onclick="startAnswer()">开 始 答 题</button>
+      <button class="btn btn-accent" id="btnAiAssist" onclick="startAiAssist()" style="display:none">AI 帮加练</button>
+    </div>
+  </div>
+
+  <!-- 章节导航标签 -->
+  <div class="chapter-nav" id="chapterNav"></div>
+
+  <!-- 答题浮层 -->
+  <div class="modal-overlay" id="answerModal" style="display:none">
+    <div class="answer-panel glass slide-up" id="answerPanel" onclick="event.stopPropagation()">
+      <div class="answer-header">
+        <div>
+          <span class="badge badge-info" id="answerType">单选题</span>
+          <span class="badge" style="background:rgba(255,255,255,0.08);color:var(--text-secondary)" id="answerDifficulty">中等</span>
+        </div>
+        <button class="btn btn-ghost" onclick="closeAnswer()" style="padding:6px 10px;font-size:18px">✕</button>
+      </div>
+      <div class="answer-stem" id="answerStem"></div>
+      <div class="answer-options" id="answerOptions"></div>
+      <button class="btn btn-primary" id="btnConfirm" onclick="submitAnswer()" style="width:100%;padding:14px;margin-top:16px">确认答案</button>
+      <div class="answer-loading" id="answerLoading" style="display:none">
+        <div class="loading-spinner"></div>
+        <span>提交中...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 反馈卡 -->
+  <div class="modal-overlay" id="feedbackModal" style="display:none">
+    <div class="feedback-panel glass slide-up" id="feedbackPanel" onclick="event.stopPropagation()">
+      <div class="feedback-icon" id="feedbackIcon">✓</div>
+      <div class="feedback-title" id="feedbackTitle">回答正确</div>
+      <div class="feedback-detail" id="feedbackDetail"></div>
+      <div class="feedback-mastery" id="feedbackMastery"></div>
+      <div class="feedback-actions" id="feedbackActions">
+        <button class="btn btn-secondary" onclick="closeFeedback();startAnswer()">继续答题</button>
+        <button class="btn btn-accent" id="feedbackAiBtn" onclick="closeFeedback();startAiAssist()" style="display:none">AI 帮加练</button>
+        <button class="btn btn-ghost" onclick="closeFeedback()">返回星空</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/shared/d3.min.js"></script>
+  <script src="/shared/api.js"></script>
+  <script src="starmap.js"></script>
+</body>
+</html>

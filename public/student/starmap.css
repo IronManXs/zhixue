@@ -1,0 +1,326 @@
+/* ============================================================
+   知识星空 — 样式
+   ============================================================ */
+
+/* ===== 星空图容器 ===== */
+.starmap-container {
+  position: fixed;
+  top: var(--topbar-height);
+  left: 0;
+  right: 0;
+  bottom: 80px; /* 底部操作栏高度 */
+  background:
+    radial-gradient(ellipse at 30% 40%, rgba(74, 144, 217, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 70% 60%, rgba(124, 92, 252, 0.06) 0%, transparent 50%),
+    var(--bg-primary);
+}
+
+.starmap-container canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ===== 加载动画 ===== */
+.starmap-loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+.loading-spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid var(--glass-border);
+  border-top-color: var(--accent-blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ===== Tooltip ===== */
+.starmap-tooltip {
+  position: absolute;
+  padding: 12px 16px;
+  font-size: 13px;
+  pointer-events: none;
+  z-index: 10;
+  min-width: 140px;
+}
+.starmap-tooltip .tt-chapter {
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+.starmap-tooltip .tt-name {
+  font-weight: 600;
+  margin-top: 2px;
+}
+.starmap-tooltip .tt-stats {
+  color: var(--text-secondary);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+/* ===== 底部操作栏 ===== */
+.bottom-bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 80px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 50;
+  border-top: 1px solid var(--glass-border);
+  border-radius: 0;
+  animation: fadeIn 300ms var(--ease-out);
+}
+
+.bottom-bar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.node-chapter {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.node-name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.bottom-bar-center {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.bottom-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+/* ===== 章节导航 ===== */
+.chapter-nav {
+  position: fixed;
+  top: var(--topbar-height);
+  left: 0;
+  right: 0;
+  height: 36px;
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  overflow-x: auto;
+  z-index: 40;
+  background: linear-gradient(to bottom, var(--bg-primary), transparent);
+  align-items: center;
+}
+.chapter-nav::-webkit-scrollbar { display: none; }
+
+.chapter-tab {
+  flex-shrink: 0;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+  opacity: 0.5;
+  border: 1px solid transparent;
+}
+.chapter-tab:hover {
+  opacity: 0.8;
+}
+.chapter-tab.active {
+  opacity: 1;
+  border-color: currentColor;
+}
+
+/* ===== 答题浮层 ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.answer-panel {
+  width: 100%;
+  max-width: 640px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 28px 32px;
+  margin: 20px;
+  border-radius: var(--radius-xl);
+  animation: fadeIn 300ms var(--ease-out);
+}
+
+.answer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.answer-header > div {
+  display: flex;
+  gap: 8px;
+}
+
+.answer-stem {
+  font-size: 16px;
+  line-height: 1.7;
+  margin-bottom: 24px;
+  white-space: pre-wrap;
+}
+
+.answer-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.option-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-size: 15px;
+}
+.option-item:hover {
+  background: var(--bg-card-hover);
+}
+.option-item.selected {
+  border-color: var(--accent-blue);
+  background: rgba(74, 144, 217, 0.12);
+}
+.option-item.correct {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+.option-item.wrong {
+  border-color: var(--error);
+  background: var(--error-bg);
+}
+
+.option-label {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 13px;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+}
+.option-item.selected .option-label {
+  background: var(--accent-blue);
+  color: white;
+}
+
+.answer-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+/* ===== 反馈卡 ===== */
+.feedback-panel {
+  width: 100%;
+  max-width: 480px;
+  padding: 36px 32px;
+  margin: 20px;
+  border-radius: var(--radius-xl);
+  text-align: center;
+  animation: fadeIn 300ms var(--ease-out);
+}
+
+.feedback-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 auto 16px;
+}
+.feedback-icon.correct {
+  background: var(--success-bg);
+  color: var(--success);
+}
+.feedback-icon.wrong {
+  background: var(--error-bg);
+  color: var(--error);
+}
+
+.feedback-title {
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.feedback-detail {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+
+.feedback-mastery {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 24px;
+}
+
+.feedback-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* 难度选择按钮 */
+.diff-btn {
+  padding:4px 10px; border-radius:6px; cursor:pointer;
+  font-size:12px; font-weight:500; user-select:none;
+  background:var(--bg-card); color:var(--text-secondary);
+  border:1px solid var(--glass-border);
+  transition:all var(--transition-fast);
+}
+.diff-btn:hover {
+  border-color:var(--accent-blue); color:var(--text-primary);
+}
+.diff-btn.active {
+  background:rgba(74,144,217,0.2);
+  border-color:var(--accent-blue);
+  color:var(--accent-blue);
+}

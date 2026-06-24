@@ -1,0 +1,8 @@
+node_modules/
+*.db
+*.db-shm
+*.db-wal
+.env
+.reasonix/
+temp-upload-*.xlsx
+test.xlsx

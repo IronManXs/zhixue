@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智学系统 — 登录</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/shared/theme.css">
+  <style>
+    .login-page {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      background:
+        radial-gradient(ellipse at 20% 50%, rgba(74, 144, 217, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 50%, rgba(124, 92, 252, 0.08) 0%, transparent 50%),
+        var(--bg-primary);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 背景星星粒子 */
+    .stars {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .star {
+      position: absolute;
+      width: 2px;
+      height: 2px;
+      background: white;
+      border-radius: 50%;
+      opacity: 0.3;
+      animation: twinkle var(--duration, 3s) ease-in-out infinite alternate;
+    }
+    @keyframes twinkle {
+      0% { opacity: 0.2; transform: scale(1); }
+      100% { opacity: 0.8; transform: scale(1.3); }
+    }
+
+    .login-card {
+      width: 380px;
+      padding: 40px 36px;
+      position: relative;
+      z-index: 1;
+      animation: fadeIn 500ms var(--ease-out);
+    }
+
+    .login-title {
+      font-size: 24px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .login-subtitle {
+      font-size: 14px;
+      color: var(--text-secondary);
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 12px 14px;
+    }
+
+    .login-btn {
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      margin-top: 8px;
+    }
+
+    .login-error {
+      color: var(--error);
+      font-size: 13px;
+      text-align: center;
+      margin-top: 12px;
+      min-height: 20px;
+    }
+
+    .login-footer {
+      text-align: center;
+      margin-top: 24px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .role-selector {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .role-btn {
+      flex: 1;
+      padding: 8px;
+      text-align: center;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--glass-border);
+      color: var(--text-secondary);
+      font-size: 13px;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+    .role-btn.active {
+      background: var(--success-bg);
+      border-color: var(--success);
+      color: var(--success);
+    }
+  </style>
+</head>
+<body>
+  <div class="login-page">
+    <canvas class="stars" id="starCanvas"></canvas>
+
+    <div class="login-card glass">
+      <div class="login-title">✦ 智学系统</div>
+      <div class="login-subtitle">知识星空 · 智适应学习</div>
+
+      <div class="role-selector">
+        <button class="role-btn active" data-role="student" onclick="switchRole('student')">学生</button>
+        <button class="role-btn" data-role="teacher" onclick="switchRole('teacher')">教师</button>
+        <button class="role-btn" data-role="admin" onclick="switchRole('admin')">管理员</button>
+      </div>
+
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" id="username" placeholder="输入用户名" autocomplete="username">
+      </div>
+      <div class="form-group">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="输入密码" autocomplete="current-password"
+               onkeydown="if(event.key==='Enter') doLogin()">
+      </div>
+
+      <button class="btn btn-primary login-btn" onclick="doLogin()">登 录</button>
+      <div class="login-error" id="loginError"></div>
+
+      <div class="login-footer">
+        测试账号：学生 zhangwei1 / 123456 &nbsp;|&nbsp; 教师 teacher1 / teacher123
+      </div>
+    </div>
+  </div>
+
+  <script src="/shared/api.js"></script>
+  <script>
+    // 背景星星粒子
+    function initStars() {
+      const canvas = document.getElementById('starCanvas');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const ctx = canvas.getContext('2d');
+      const stars = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.5 + 0.5,
+        a: Math.random() * 0.6 + 0.2,
+        speed: Math.random() * 0.02 + 0.005,
+      }));
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const s of stars) {
+          s.a += (Math.random() - 0.5) * s.speed;
+          s.a = Math.max(0.1, Math.min(1, s.a));
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255,255,255,${s.a})`;
+          ctx.fill();
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    }
+    initStars();
+    window.addEventListener('resize', initStars);
+
+    let currentRole = 'student';
+
+    function switchRole(role) {
+      currentRole = role;
+      document.querySelectorAll('.role-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.role === role);
+      });
+    }
+
+    async function doLogin() {
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+      const errorEl = document.getElementById('loginError');
+
+      if (!username || !password) {
+        errorEl.textContent = '请输入用户名和密码';
+        return;
+      }
+
+      errorEl.textContent = '';
+      const btn = document.querySelector('.login-btn');
+      btn.disabled = true;
+      btn.textContent = '登录中...';
+
+      try {
+        const user = await login(username, password, currentRole);
+        // 根据角色跳转
+        if (user.role === 'student') {
+          window.location.href = '/student/starmap.html';
+        } else if (user.role === 'teacher') {
+          window.location.href = '/teacher/dashboard.html';
+        } else {
+          window.location.href = '/teacher/dashboard.html'; // admin 暂时和 teacher 同一个入口
+        }
+      } catch (err) {
+        errorEl.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '登 录';
+      }
+    }
+  </script>
+</body>
+</html>
