@@ -4,7 +4,7 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../middlewares/auth.js';
 import { getDb, transaction } from '../db/index.js';
-import { getNextQuestion, getNodeQuestionStats, resetQuestionQueue } from '../services/questionEngine.js';
+import { getNextQuestion, getNodeQuestionStats, getReviewQuestions } from '../services/questionEngine.js';
 import { updateAndEvaluate } from '../services/masteryEvaluator.js';
 import { generateAIAssistQuestion } from '../services/aiAssist.js';
 import { extractOptionsFromStem } from '../utils/options.js';
@@ -334,6 +334,17 @@ router.post('/ai-assist', async (req, res) => {
     success: true,
     question: result.question,
   });
+});
+
+/**
+ * GET /api/student/nodes/:nodeId/review
+ * 获取已答题目的回顾（题干、答案、解析、延伸）
+ */
+router.get('/nodes/:nodeId/review', (req, res) => {
+  const { nodeId } = req.params;
+  const userId = req.user.id;
+  const questions = getReviewQuestions(userId, Number(nodeId));
+  res.json({ questions });
 });
 
 /**

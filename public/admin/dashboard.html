@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>智学系统 — 管理后台</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/shared/theme.css">
+  <style>
+    body { background:var(--bg-primary); color:var(--text-primary); }
+    .admin-header { display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--glass-border); }
+    .admin-body { max-width:960px;margin:24px auto;padding:0 20px; }
+    .tab-bar { display:flex;gap:4px;margin-bottom:24px;background:var(--bg-card);border-radius:var(--radius-lg);padding:4px; }
+    .tab-btn { flex:1;padding:10px;text-align:center;border-radius:var(--radius-md);font-size:14px;cursor:pointer;transition:all var(--transition-fast);color:var(--text-secondary);border:none;background:none; }
+    .tab-btn:hover { color:var(--text-primary);background:rgba(255,255,255,0.04); }
+    .tab-btn.active { background:var(--accent-blue);color:#fff;font-weight:600; }
+    .tab-content { display:none; }
+    .tab-content.active { display:block; }
+    .card { background:var(--bg-card);border:1px solid var(--glass-border);border-radius:var(--radius-lg);padding:20px 24px;margin-bottom:20px; }
+    .card h3 { font-size:15px;font-weight:600;margin-bottom:16px; }
+    .field { margin-bottom:14px; }
+    .field label { display:block;font-size:13px;color:var(--text-secondary);margin-bottom:5px; }
+    .field input,.field select { width:100%;padding:9px 12px;border-radius:var(--radius-sm);background:var(--bg-primary);border:1px solid var(--glass-border);color:var(--text-primary);font-size:13px;box-sizing:border-box; }
+    .inline-fields { display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end; }
+    .inline-fields .field { margin:0;flex:1;min-width:120px; }
+    table { width:100%;border-collapse:collapse;font-size:13px; }
+    th,td { text-align:left;padding:9px 8px;border-bottom:1px solid rgba(255,255,255,0.06); }
+    th { color:var(--text-dim);font-weight:500;font-size:12px; }
+    .badge { font-size:11px;padding:2px 10px;border-radius:999px; }
+    .badge-active { background:rgba(80,200,120,0.15);color:var(--success); }
+    .badge-disabled { background:rgba(255,255,255,0.08);color:var(--text-dim); }
+    .toast { position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 24px;border-radius:var(--radius-md);font-size:14px;z-index:300;animation:fadeIn 200ms var(--ease-out); }
+    .toast.ok { background:rgba(80,200,120,0.2);color:var(--success);border:1px solid rgba(80,200,120,0.3); }
+    .toast.err { background:rgba(255,80,80,0.2);color:var(--error);border:1px solid rgba(255,80,80,0.3); }
+  </style>
+</head>
+<body>
+  <div class="admin-header">
+    <div style="font-size:16px;font-weight:700">✦ 智学系统 · 管理后台</div>
+    <div>
+      <span id="adminInfo" style="font-size:13px;color:var(--text-secondary);margin-right:16px"></span>
+      <button class="btn btn-ghost" onclick="logout()" style="font-size:12px">退出</button>
+    </div>
+  </div>
+
+  <div class="admin-body">
+    <div class="tab-bar">
+      <button class="tab-btn active" data-tab="accounts" onclick="switchTab('accounts')">👨‍🏫 账号管理</button>
+      <button class="tab-btn" data-tab="apikey" onclick="switchTab('apikey')">🔐 AI 密钥设置</button>
+      <button class="tab-btn" data-tab="password" onclick="switchTab('password')">🔑 修改密码</button>
+    </div>
+
+    <!-- ===== 账号管理 ===== -->
+    <div class="tab-content active" id="tab-accounts">
+      <div class="card">
+        <h3>创建教师账号</h3>
+        <div class="inline-fields">
+          <div class="field"><label>用户名</label><input id="teacherUsername" placeholder="登录用户名"></div>
+          <div class="field"><label>密码</label><input id="teacherPassword" type="password" placeholder="登录密码"></div>
+          <div class="field"><label>姓名</label><input id="teacherName" placeholder="显示姓名"></div>
+          <div style="display:flex;align-items:flex-end;padding-bottom:14px">
+            <button class="btn btn-primary" onclick="createTeacher()" style="font-size:13px">创建</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h3>教师列表</h3>
+        <table>
+          <thead><tr><th>用户名</th><th>姓名</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+          <tbody id="teacherList"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ===== AI 密钥设置 ===== -->
+    <div class="tab-content" id="tab-apikey">
+      <div class="card">
+        <h3>DeepSeek API 密钥</h3>
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;line-height:1.6">
+          密钥输入后使用 <strong>AES-256-GCM</strong> 加密存入数据库，<strong>永不回显</strong>。<br>
+          配置后文本框立即清空，修改需重新输入完整密钥。
+        </div>
+        <div class="field">
+          <label>当前状态</label>
+          <div id="apiKeyStatus" style="font-size:13px;margin-bottom:8px;padding:8px 12px;border-radius:var(--radius-sm);background:var(--bg-secondary)">检查中...</div>
+        </div>
+        <div class="field">
+          <label>设置新密钥</label>
+          <input type="password" id="apiKeyInput" placeholder="输入 DeepSeek API 密钥" style="font-family:monospace;max-width:400px">
+        </div>
+        <button class="btn btn-primary" onclick="saveApiKey()" style="font-size:13px">保存密钥</button>
+      </div>
+    </div>
+
+    <!-- ===== 修改密码 ===== -->
+    <div class="tab-content" id="tab-password">
+      <div class="card">
+        <h3>修改管理员密码</h3>
+        <div style="max-width:400px">
+          <div class="field"><label>旧密码</label><input type="password" id="oldPwd"></div>
+          <div class="field"><label>新密码（至少 6 位）</label><input type="password" id="newPwd"></div>
+          <button class="btn btn-primary" onclick="changePassword()" style="font-size:13px">修改密码</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/shared/api.js"></script>
+  <script>
+    const user = getUser();
+    if (!user || user.role !== 'admin') { location.href = '/login.html'; }
+    document.getElementById('adminInfo').textContent = user.realName || '管理员';
+
+    function toast(msg, type) { const el=document.createElement('div');el.className='toast '+type;el.textContent=msg;document.body.appendChild(el);setTimeout(()=>el.remove(),3000); }
+    function switchTab(tab) { document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); document.querySelectorAll('.tab-content').forEach(c=>c.classList.toggle('active',c.id==='tab-'+tab)); }
+
+    // ===== 账号管理 =====
+    async function loadTeachers() {
+      try { const list=await admin.teachers(); document.getElementById('teacherList').innerHTML=list.map(t=>`
+        <tr><td>${esc(t.username)}</td><td>${esc(t.real_name)}</td>
+        <td><span class="badge ${t.status==='active'?'badge-active':'badge-disabled'}">${t.status==='active'?'正常':'已禁用'}</span></td>
+        <td style="font-size:12px;color:var(--text-dim)">${t.created_at}</td>
+        <td><button class="btn btn-ghost" style="font-size:11px;padding:2px 8px;color:${t.status==='active'?'var(--error)':'var(--success)'}" onclick="toggleTeacher(${t.id})">${t.status==='active'?'禁用':'启用'}</button></td></tr>
+      `).join(''); } catch(err) { document.getElementById('teacherList').innerHTML='<tr><td colspan="5" style="color:var(--error)">加载失败: '+err.message+'</td></tr>'; }
+    }
+    async function createTeacher() {
+      const username=document.getElementById('teacherUsername').value.trim();const password=document.getElementById('teacherPassword').value.trim();const realName=document.getElementById('teacherName').value.trim();
+      if(!username||!password||!realName){toast('请填写完整信息','err');return;}
+      try{await admin.createTeacher({username,password,realName});toast('教师账号已创建','ok');document.getElementById('teacherUsername').value='';document.getElementById('teacherPassword').value='';document.getElementById('teacherName').value='';loadTeachers();}catch(err){toast(err.message,'err');}
+    }
+    async function toggleTeacher(id){if(!confirm('确定切换该教师账号状态？'))return;try{await admin.toggleTeacher(id);loadTeachers();}catch(err){toast(err.message,'err');}}
+
+    // ===== AI 密钥 =====
+    async function checkApiKeyStatus() {
+      try{const r=await admin.apiKeyStatus();document.getElementById('apiKeyStatus').innerHTML=r.configured?'<span style="color:var(--success)">✅ 已配置</span>':'<span style="color:var(--text-dim)">❌ 未配置</span>';}catch{ document.getElementById('apiKeyStatus').textContent='查询失败';}
+    }
+    async function saveApiKey() {
+      const val=document.getElementById('apiKeyInput').value.trim();if(!val){toast('请输入 API 密钥','err');return;}
+      try{await admin.saveApiKey(val);toast('API 密钥已加密保存，文本框已清空','ok');document.getElementById('apiKeyInput').value='';checkApiKeyStatus();}catch(err){toast(err.message,'err');}
+    }
+
+    // ===== 修改密码 =====
+    async function changePassword() {
+      const oldPassword=document.getElementById('oldPwd').value.trim();const newPassword=document.getElementById('newPwd').value.trim();
+      if(!oldPassword||!newPassword){toast('请填写旧密码和新密码','err');return;}if(newPassword.length<6){toast('新密码长度不能少于 6 位','err');return;}
+      try{await admin.changePassword(oldPassword,newPassword);toast('密码已修改','ok');document.getElementById('oldPwd').value='';document.getElementById('newPwd').value='';}catch(err){toast(err.message,'err');}
+    }
+
+    loadTeachers();checkApiKeyStatus();
+    function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+    function logout(){clearToken();location.href='/login.html';}
+  </script>
+</body>
+</html>

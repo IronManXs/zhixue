@@ -215,3 +215,12 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_tasks_class_status ON tasks(class_id, status);
+
+-- ===== 13. 系统设置（加密存储） =====
+CREATE TABLE IF NOT EXISTS system_settings (
+    key             VARCHAR(64) PRIMARY KEY,
+    encrypted_value TEXT NOT NULL,
+    iv              TEXT NOT NULL,
+    auth_tag        TEXT NOT NULL,
+    updated_at      TEXT DEFAULT (datetime('now', 'localtime'))
+);

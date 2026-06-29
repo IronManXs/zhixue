@@ -216,10 +216,10 @@
         // 根据角色跳转
         if (user.role === 'student') {
           window.location.href = '/student/starmap.html';
-        } else if (user.role === 'teacher') {
-          window.location.href = '/teacher/dashboard.html';
+        } else if (user.role === 'admin') {
+          window.location.href = '/admin/dashboard.html';
         } else {
-          window.location.href = '/teacher/dashboard.html'; // admin 暂时和 teacher 同一个入口
+          window.location.href = '/teacher/dashboard.html';
         }
       } catch (err) {
         errorEl.textContent = err.message;

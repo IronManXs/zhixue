@@ -1,7 +1,7 @@
 /**
  * 数据库初始化脚本
- * 用法：node db/init.js
- * 读取 schema.sql 建表，写入 zhixue.db（路径由 .env 的 DB_PATH 控制）
+ * 可用作 CLI：node db/init.js
+ * 也由 server.js 在启动时自动调用
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,54 +15,57 @@ dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 const DB_PATH = process.env.DB_PATH || path.resolve(__dirname, '..', 'zhixue.db');
 const SCHEMA_PATH = path.resolve(__dirname, 'schema.sql');
 
-function initDb() {
-  const absPath = path.resolve(DB_PATH);
-  if (fs.existsSync(absPath)) {
-    console.log(`[init] 删除旧数据库: ${absPath}`);
-    fs.unlinkSync(absPath);
-  }
+/**
+ * 初始化数据库 — 建表 + 创建管理员
+ * @param {string} [dbPath] 数据库路径，留空使用默认
+ * @returns {{ created: boolean }} 是否首次创建
+ */
+export function initDatabase(dbPath) {
+  const absPath = path.resolve(dbPath || DB_PATH);
+  const isNew = !fs.existsSync(absPath);
 
-  const db = new DatabaseSync(DB_PATH);
+  const db = new DatabaseSync(absPath);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec('PRAGMA foreign_keys = ON');
 
-  // 读取整个 schema.sql 一次性执行
+  // 读取并执行 schema.sql
   const schema = fs.readFileSync(SCHEMA_PATH, 'utf-8');
-  
-  // 去掉单行注释（-- 开头的行）
   const cleaned = schema
     .split('\n')
     .filter(line => !line.trimStart().startsWith('--'))
     .join('\n');
+  db.exec(cleaned);
 
-  try {
-    db.exec(cleaned);
-    console.log(`[init] 数据库路径: ${absPath}`);
-    console.log('[init] schema.sql 执行成功');
-  } catch (err) {
-    console.error('[init] schema 执行失败:', err.message);
-    process.exit(1);
+  // 创建默认管理员（仅首次）
+  const existing = db.prepare("SELECT id FROM users WHERE username = 'admin'").get();
+  if (!existing) {
+    db.prepare(`INSERT OR IGNORE INTO users (id, username, password_hash, real_name, role)
+                 VALUES (1, 'admin', 'admin123', '管理员', 'admin')`).run();
   }
 
-  // 验证建表结果
-  const tables = db.prepare(
-    "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name"
-  ).all();
-
-  console.log(`[init] 建表完成，共 ${tables.length} 张表：`);
-  for (const t of tables) {
-    const row = db.prepare(`SELECT COUNT(*) AS cnt FROM [${t.name}]`).get();
-    console.log(`       ${t.name} (${row.cnt} 行)`);
-  }
-
-  // 验证索引
-  const indexes = db.prepare(
-    "SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'idx_%' ORDER BY name"
-  ).all();
-  console.log(`[init] 索引 ${indexes.length} 个`);
+  // 创建或更新 system_settings 表结构（兼容旧库）
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS system_settings (
+      key             VARCHAR(64) PRIMARY KEY,
+      encrypted_value TEXT NOT NULL,
+      iv              TEXT NOT NULL,
+      auth_tag        TEXT NOT NULL,
+      updated_at      TEXT DEFAULT (datetime('now', 'localtime'))
+    )
+  `);
 
   db.close();
-  console.log('[init] 数据库初始化完成');
+
+  if (isNew) {
+    console.log(`[init] 数据库已创建: ${absPath}`);
+  }
+  return { created: isNew };
 }
 
-initDb();
+// CLI 入口
+if (process.argv[1] && process.argv[1].endsWith('init.js')) {
+  console.log('[init] 正在初始化数据库...');
+  initDatabase();
+  console.log('[init] 初始化完成，管理员账号: admin / admin123');
+  process.exit(0);
+}

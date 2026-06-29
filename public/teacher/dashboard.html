@@ -1711,6 +1711,16 @@ function deleteMap(mapId, mapName) {
         document.getElementById('rImported').textContent = r.report.imported;
         document.getElementById('rSkipped').textContent = r.report.skipped;
         document.getElementById('rNodes').textContent = `${r.report.nodesCreated} / ${r.report.nodesMatched}`;
+        // 导入后刷新地图列表
+        loadMaps();
+        if (r.mapId) setTimeout(() => toggleMap(r.mapId), 300);
+        // 如果创建了 0 个节点，给出明确提示
+        if (r.report.nodesCreated === 0 && r.report.nodesMatched === 0 && r.errors.length === 0) {
+          document.getElementById('reportCard').classList.add('show');
+          document.getElementById('reportErrors').style.display = 'block';
+          document.getElementById('reportErrors').innerHTML = `<div style="padding:8px 12px;color:var(--warning);font-size:13px">⚠️ 未解析到任何知识点。请检查 Excel 的列名是否与模板一致（所属章节、知识考点、题型、难度、题干、选项、答案）</div>`;
+          return;
+        }
         const ee = document.getElementById('reportErrors');
         const errs = r.errors || [];
         const warns = r.warnings || [];

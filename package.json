@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "init-db": "node db/init.js"
+    "init-db": "node db/init.js && node db/seed.js"
   },
   "dependencies": {
     "axios": "^1.7.0",

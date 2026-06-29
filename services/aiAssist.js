@@ -77,12 +77,11 @@ ${answerLines || '（暂无答题记录，请直接出题）'}
  * @returns {Promise<Object>} raw AI response
  */
 export async function callAIAssist(prompt) {
-  const apiKey = process.env.DEEPSEEK_API_KEY;
+  const apiKey = process.appApiKey || process.env.DEEPSEEK_API_KEY;
   const baseUrl = process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1';
 
-  if (!apiKey || apiKey === 'your-key-here') {
-    // 开发环境：返回模拟数据
-    return getMockAiResponse(prompt);
+  if (!apiKey || apiKey === 'your-key-here' || apiKey === 'your-api-key-here') {
+    throw new Error('请管理员在控制台配置 DeepSeek API 密钥');
   }
 
   try {
@@ -366,6 +365,8 @@ export async function generateAIAssistQuestion(userId, nodeId, context) {
 
 
 /**
+ * 提取文本的 n-gram 特征（用于题干去重）
+ */
 function getNGrams(text, n) {
   const set = new Set();
   for (let i = 0; i <= text.length - n; i++) {

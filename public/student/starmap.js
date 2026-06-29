@@ -435,6 +435,10 @@ function selectNode(node) {
   // AI 帮加练按钮 — 已掌握或题库耗尽时显示
   updateAiButton();
 
+  // 答题回顾按钮 — 有答题记录时显示
+  const reviewBtn = document.getElementById('btnReview');
+  reviewBtn.style.display = (node.totalAnswered > 0) ? 'inline-flex' : 'none';
+
   // 选中后立即重绘
   const c = document.getElementById("starmapCanvas");
   const r = c.parentElement.getBoundingClientRect();
@@ -834,6 +838,62 @@ function updateAiButton() {
   if (state.selectedNode) {
     aiBtn.style.display = (state.selectedNode.masterStatus === 'mastered' || _nodeExhausted) ? 'inline-flex' : 'none';
   }
+}
+
+// ===== 答题回顾 =====
+let _reviewQuestions = [];
+let _reviewIndex = 0;
+
+async function showReview() {
+  if (!state.selectedNode) return;
+  const nodeId = state.selectedNode.id;
+  document.getElementById('reviewModal').style.display = 'flex';
+  document.getElementById('reviewBody').innerHTML = '<div style="font-size:13px;color:var(--text-dim)">加载中...</div>';
+  try {
+    const data = await student.reviewQuestions(nodeId);
+    _reviewQuestions = data.questions || [];
+    _reviewIndex = 0;
+    renderReviewQuestion();
+  } catch (err) {
+    document.getElementById('reviewBody').innerHTML = '<div style="color:var(--error);font-size:13px">加载失败: ' + err.message + '</div>';
+  }
+}
+
+function closeReview() {
+  document.getElementById('reviewModal').style.display = 'none';
+}
+
+function reviewNav(dir) {
+  _reviewIndex += dir;
+  if (_reviewIndex < 0) _reviewIndex = 0;
+  if (_reviewIndex >= _reviewQuestions.length) _reviewIndex = _reviewQuestions.length - 1;
+  renderReviewQuestion();
+}
+
+function renderReviewQuestion() {
+  const list = _reviewQuestions;
+  const idx = _reviewIndex;
+  document.getElementById('reviewPrev').style.display = idx <= 0 ? 'none' : '';
+  document.getElementById('reviewNext').style.display = idx >= list.length - 1 ? 'none' : '';
+  document.getElementById('reviewPage').textContent = list.length > 0 ? `${idx + 1} / ${list.length}` : '';
+
+  if (list.length === 0) {
+    document.getElementById('reviewBody').innerHTML = '<div style="font-size:13px;color:var(--text-dim)">暂无回顾内容</div>';
+    return;
+  }
+  const q = list[idx];
+  const optText = q.options && q.options.length > 0
+    ? q.options.map(o => `${o.label}. ${o.text}`).join(' ｜ ')
+    : '';
+  const typeLabel = ({single_choice:'单选题',multi_choice:'多选题',judge:'判断题'})[q.type] || q.type;
+  document.getElementById('reviewBody').innerHTML = `
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${typeLabel} · ${q.difficulty}</div>
+    <div style="font-size:14px;margin-bottom:10px;line-height:1.6">${esc(q.stem)}</div>
+    ${optText ? `<div style="font-size:13px;color:var(--text-secondary);margin-bottom:10px">${esc(optText)}</div>` : ''}
+    <div style="font-size:13px;color:var(--success);margin-bottom:6px">✅ 正确答案：${esc(q.answer)}</div>
+    ${q.explanation ? `<div style="font-size:13px;margin-top:8px;padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-sm);line-height:1.6"><span style="color:var(--accent-cyan);font-weight:500">💡 答案解析</span><br>${esc(q.explanation)}</div>` : ''}
+    ${q.extension ? `<div style="font-size:13px;margin-top:8px;padding:10px 12px;background:var(--bg-secondary);border-radius:var(--radius-sm);line-height:1.6"><span style="color:var(--accent-purple);font-weight:500">🔗 延伸拓展</span><br>${esc(q.extension)}</div>` : ''}
+  `;
 }
 
 function showTaskMask(title, message) {

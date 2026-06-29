@@ -1,11 +1,11 @@
 /**
- * 出题引擎 — 基于有序队列 + 去重 + 分层策略
+ * 出题引擎 — 基于有序队列 + 分层 + 耗尽检测
  *
  * 队列构建规则：
- *   1. 排除已全部回答正确的题目
- *   2. 优先级：未答题 → 答错题
- *   3. 按难度加权分配比例
- *   4. 全部答对耗尽时标记 allExhausted
+ *   1. 未选择难度：容易 → 中等 → 困难 优先顺序
+ *   2. 已答题节点：答错题（优先）→ 未答题 → 答对题不出现在队列
+ *   3. 全部答对耗尽时标记 allExhausted → 提示 AI 加练
+ *   4. 题库题数不足时不硬凑队列，AI 加练兜底
  */
 import { getDb } from '../db/index.js';
 import { extractOptionsFromStem } from '../utils/options.js';
@@ -13,6 +13,8 @@ import { LEVEL_DIFFICULTY } from '../utils/validators.js';
 
 const QUEUE_MAX = 12;
 const QUEUE_MIN = 8;
+
+const DIFF_ORDER = ['容易', '中等', '困难'];
 
 /**
  * 打乱数组（Fisher-Yates）
@@ -27,13 +29,7 @@ function shuffle(arr) {
 }
 
 /**
- * 构建出题队列 — 去重 + 分层 + 耗尽检测
- *
- * @param {import('node:sqlite').DatabaseSync} db
- * @param {number} userId
- * @param {number} nodeId
- * @param {string|null} difficulty - '简单'/'中等'/'困难'/null
- * @returns {{ queue: number[], allExhausted: boolean }}
+ * 构建出题队列 — 分层 + 按难度排序 + 耗尽检测
  */
 export function buildQuestionQueue(db, userId, nodeId, difficulty) {
   const all = db.prepare(
@@ -42,7 +38,7 @@ export function buildQuestionQueue(db, userId, nodeId, difficulty) {
 
   if (all.length === 0) return { queue: [], allExhausted: false };
 
-  // 查询该用户的答题情况
+  // 查询答题情况
   const answeredRows = db.prepare(
     'SELECT DISTINCT question_id, is_correct FROM answer_records WHERE user_id = ? AND node_id = ?'
   ).all(userId, nodeId);
@@ -53,58 +49,65 @@ export function buildQuestionQueue(db, userId, nodeId, difficulty) {
     if (r.is_correct === 0) wrongIds.add(r.question_id);
   }
 
-  // 全部答对耗尽检测
-  const allCovered = all.every(q => answeredIds.has(q.id));
-  const anyWrong = all.some(q => wrongIds.has(q.id));
-  if (allCovered && !anyWrong) {
+  // 检测：是否所有题都已正确回答（首次答对且从未答错）
+  const allNeverWrong = all.every(q => answeredIds.has(q.id) && !wrongIds.has(q.id));
+  if (allNeverWrong) {
     return { queue: [], allExhausted: true };
   }
 
-  // 构建可用池：未答题优先，其次答错题
-  const pool = all.filter(q => !answeredIds.has(q.id) || wrongIds.has(q.id));
-
-  if (pool.length === 0) return { queue: [], allExhausted: false };
-
-  // 按难度分组
-  const groups = { 容易: [], 中等: [], 困难: [] };
-  for (const q of pool) {
-    if (groups[q.difficulty]) groups[q.difficulty].push(q.id);
+  // 检测是否无题可抽
+  const hasUnanswered = all.some(q => !answeredIds.has(q.id));
+  const hasWrong = all.some(q => wrongIds.has(q.id));
+  if (!hasUnanswered && !hasWrong) {
+    return { queue: [], allExhausted: true };
   }
 
-  // 未选择难度 → 全量打乱（未答在前，答错在后）
-  if (!difficulty) {
-    const unaskedIds = pool.filter(q => !answeredIds.has(q.id)).map(q => q.id);
-    const wrongIdsOnly = pool.filter(q => answeredIds.has(q.id) && wrongIds.has(q.id)).map(q => q.id);
-    return { queue: [...shuffle(unaskedIds), ...shuffle(wrongIdsOnly)], allExhausted: false };
+  // 分层：答错题（优先）→ 未答题 → 答对题排除
+  const wrongPool = all.filter(q => wrongIds.has(q.id));
+  const unaskedPool = all.filter(q => !answeredIds.has(q.id));
+
+  // 按难度排序辅助函数
+  function sortByDifficulty(arr) {
+    return [...arr].sort((a, b) => DIFF_ORDER.indexOf(a.difficulty) - DIFF_ORDER.indexOf(b.difficulty));
   }
 
-  const N = Math.min(pool.length, Math.max(QUEUE_MIN, Math.floor(Math.random() * (QUEUE_MAX - QUEUE_MIN + 1) + QUEUE_MIN)));
-
-  let queue = [];
-
-  if (difficulty === '简单') {
-    const easy = groups['容易'];
-    const med = groups['中等'];
-    if (easy.length === 0) return { queue: [], allExhausted: false };
-    let W = med.length > 0 ? Math.min(med.length, Math.max(1, Math.round(N * 0.1))) : 0;
-    let M = N - W;
-    if (M > easy.length) { W = Math.min(med.length, N - easy.length); M = easy.length; }
-    queue = [...shuffle(easy).slice(0, M), ...shuffle(med).slice(0, W)];
-  } else if (difficulty === '中等') {
-    const med = groups['中等'];
-    const hard = groups['困难'];
-    if (med.length === 0) return { queue: [], allExhausted: false };
-    let W = hard.length > 0 ? Math.min(hard.length, Math.max(1, Math.round(N * 0.1))) : 0;
-    let M = N - W;
-    if (M > med.length) { W = Math.min(hard.length, N - med.length); M = med.length; }
-    queue = [...shuffle(med).slice(0, M), ...shuffle(hard).slice(0, W)];
-  } else if (difficulty === '困难') {
-    const hard = groups['困难'];
-    if (hard.length === 0) return { queue: [], allExhausted: false };
-    queue = shuffle(hard).slice(0, N);
+  // 选择难度 → 限定难度范围
+  if (difficulty) {
+    let pool;
+    if (difficulty === '简单') {
+      const easyWrong = wrongPool.filter(q => q.difficulty === '容易');
+      const easyUnasked = unaskedPool.filter(q => q.difficulty === '容易');
+      const medWrong = wrongPool.filter(q => q.difficulty === '中等');
+      const medUnasked = unaskedPool.filter(q => q.difficulty === '中等');
+      pool = [...easyWrong, ...easyUnasked, ...medWrong, ...medUnasked];
+      if (pool.length === 0) return { queue: [], allExhausted: false };
+      const N = Math.min(pool.length, Math.max(QUEUE_MIN, Math.floor(Math.random() * (QUEUE_MAX - QUEUE_MIN + 1) + QUEUE_MIN)));
+      return { queue: pool.slice(0, N).map(q => q.id), allExhausted: false };
+    }
+    if (difficulty === '中等') {
+      const medWrong = wrongPool.filter(q => q.difficulty === '中等');
+      const medUnasked = unaskedPool.filter(q => q.difficulty === '中等');
+      const hardWrong = wrongPool.filter(q => q.difficulty === '困难');
+      const hardUnasked = unaskedPool.filter(q => q.difficulty === '困难');
+      pool = [...medWrong, ...medUnasked, ...hardWrong, ...hardUnasked];
+      if (pool.length === 0) return { queue: [], allExhausted: false };
+      const N = Math.min(pool.length, Math.max(QUEUE_MIN, Math.floor(Math.random() * (QUEUE_MAX - QUEUE_MIN + 1) + QUEUE_MIN)));
+      return { queue: pool.slice(0, N).map(q => q.id), allExhausted: false };
+    }
+    if (difficulty === '困难') {
+      pool = [...wrongPool.filter(q => q.difficulty === '困难'), ...unaskedPool.filter(q => q.difficulty === '困难')];
+      if (pool.length === 0) return { queue: [], allExhausted: false };
+      const N = Math.min(pool.length, Math.max(QUEUE_MIN, Math.floor(Math.random() * (QUEUE_MAX - QUEUE_MIN + 1) + QUEUE_MIN)));
+      return { queue: pool.slice(0, N).map(q => q.id), allExhausted: false };
+    }
   }
 
-  return { queue, allExhausted: false };
+  // 未选择难度：按 容易→中等→困难 排序，答错在前、未答在后
+  const wrongSorted = sortByDifficulty(wrongPool);
+  const unaskedSorted = sortByDifficulty(unaskedPool);
+  const ordered = [...wrongSorted, ...unaskedSorted];
+
+  return { queue: ordered.map(q => q.id), allExhausted: false };
 }
 
 /**
@@ -120,7 +123,7 @@ export function resetQuestionQueue(db, userId, nodeId, difficulty) {
 }
 
 /**
- * 确保队列有效，返回当前队列和 index（以及耗尽标记）
+ * 确保队列有效
  */
 function ensureQueue(db, userId, nodeId) {
   const stats = db.prepare(
@@ -133,7 +136,7 @@ function ensureQueue(db, userId, nodeId) {
   try { queue = JSON.parse(stats.question_queue || '[]'); } catch { queue = []; }
   let index = stats.queue_index || 0;
 
-  // 队列耗尽时自动重建（带去重）
+  // 队列耗尽时重建（携带最新答题数据去重）
   if (index >= queue.length || queue.length === 0) {
     const { queue: newQueue, allExhausted } = buildQuestionQueue(db, userId, nodeId, stats.difficulty_mode);
     queue = newQueue;
@@ -200,7 +203,6 @@ export function getNextQuestion(userId, nodeId, opts = {}) {
         .run(userId, nodeId);
       return { question: formatQuestion(aiQ), pool: { teacher: 0, ai: 1 }, queueEmpty: false, allExhausted: false };
     }
-    // 题不存在，跳过
     db.prepare('UPDATE student_node_stats SET queue_index = queue_index + 1 WHERE user_id = ? AND node_id = ?')
       .run(userId, nodeId);
     return getNextQuestion(userId, nodeId, opts);
@@ -249,4 +251,33 @@ export function getNodeQuestionStats(userId, nodeId) {
   return { teacherCount, aiCount, answeredCount };
 }
 
-export default { getNextQuestion, getNodeQuestionStats };
+/**
+ * 获取节点答题回顾
+ */
+export function getReviewQuestions(userId, nodeId) {
+  const db = getDb();
+  const records = db.prepare(`
+    SELECT DISTINCT ar.question_id, q.stem, q.answer, q.explanation, q.extension,
+      q.q_type, q.difficulty, q.options_json
+    FROM answer_records ar
+    JOIN question_bank_items q ON q.id = ar.question_id
+    WHERE ar.user_id = ? AND ar.node_id = ?
+    ORDER BY ar.id ASC
+  `).all(userId, nodeId);
+  return records.map(r => ({
+    id: r.question_id,
+    stem: r.stem,
+    answer: r.answer,
+    explanation: r.explanation || '',
+    extension: r.extension || '',
+    type: r.q_type,
+    difficulty: r.difficulty,
+    options: parseOptions(r),
+  }));
+}
+
+function parseOptions(q) {
+  try { return JSON.parse(q.options_json || '[]'); } catch { return []; }
+}
+
+export default { getNextQuestion, getNodeQuestionStats, getReviewQuestions };

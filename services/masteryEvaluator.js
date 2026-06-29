@@ -42,7 +42,7 @@ const HEURISTIC = {
  * @param {boolean} isCorrect  本题是否答对
  * @returns {number} 更新后的掌握概率
  */
-export function bktUpdate(pKnow, isCorrect) {
+export function bktUpdate(pKnow, isCorrect, evidenceWeight = 1.0) {
   // 答对时：P(正确|掌握) vs P(正确|没掌握)
   const pCorrect = pKnow * (1 - BKT.P_SLIP) + (1 - pKnow) * BKT.P_GUESS;
   // 后验概率
@@ -53,7 +53,9 @@ export function bktUpdate(pKnow, isCorrect) {
     pPosterior = (pKnow * BKT.P_SLIP) / (1 - pCorrect);
   }
   // 学习转移
-  return pPosterior + (1 - pPosterior) * BKT.P_TRANSIT;
+  const updated = pPosterior + (1 - pPosterior) * BKT.P_TRANSIT;
+  // evidenceWeight < 1 时按比例衰减更新幅度（重复题递减计入）
+  return pKnow + (updated - pKnow) * evidenceWeight;
 }
 
 /**
@@ -66,7 +68,7 @@ export function bktUpdate(pKnow, isCorrect) {
 export function evaluateBKT(answers, pInit) {
   let pKnow = pInit !== undefined ? pInit : BKT.P_KNOWN_INIT;
   for (const a of answers) {
-    pKnow = bktUpdate(pKnow, a.isCorrect);
+    pKnow = bktUpdate(pKnow, a.isCorrect, a.evidenceWeight ?? 1.0);
   }
   return {
     mastered: pKnow >= BKT.MASTERY_THRESHOLD,
@@ -146,7 +148,8 @@ export function evaluateMastery(answers, pKnowInit, totalDistinct, totalCorrect,
     totalScore += a.isCorrect ? w : -w;
   }
 
-  const weightedRate = Math.max(0, Math.min(1, (totalScore + 8) / (totalWeight + 8)));
+  const priorWeight = totalWeight * 0.5;
+  const weightedRate = Math.max(0, Math.min(1, (totalScore + priorWeight) / (totalWeight + priorWeight)));
   const mastered =
     weightedRate >= HEURISTIC.MASTERY_THRESHOLD &&
     totalInWindow >= HEURISTIC.MIN_QUESTIONS &&
@@ -208,19 +211,28 @@ export function updateAndEvaluate(db, userId, nodeId, latestAnswer) {
   });
   while (window.length > HEURISTIC.WINDOW_SIZE) window.shift();
 
-  // 收集全部答题序列（BKT 用全部数据，不截断）
-  const allAnswers = db.prepare(
-    `SELECT is_correct FROM answer_records WHERE user_id = ? AND node_id = ? ORDER BY id ASC`
-  ).all(userId, nodeId).map(r => ({ isCorrect: r.is_correct === 1 }));
+  // 收集全部答题序列（按 question_id 分组，重复题递减证据权重）
+  const allRows = db.prepare(
+    `SELECT question_id, is_correct FROM answer_records WHERE user_id = ? AND node_id = ? ORDER BY id ASC`
+  ).all(userId, nodeId);
+  const seen = new Map();
+  const weightedAnswers = allRows.map(r => {
+    const count = seen.get(r.question_id) || 0;
+    seen.set(r.question_id, count + 1);
+    return {
+      isCorrect: r.is_correct === 1,
+      evidenceWeight: Math.pow(0.5, count),  // 首次1.0, 第2次0.5, 第3次0.25...
+    };
+  });
 
   // 如果当前答题还没写入 answer_records（事务内先 INSERT 再调此函数）
-  // 所以 allAnswers 已包含当前记录
+  // 所以 allRows 已包含当前记录
 
   // 双机制评估
   const totalDistinct = db.prepare("SELECT COUNT(DISTINCT question_id) FROM answer_records WHERE user_id = ? AND node_id = ?").get(userId, nodeId)["COUNT(DISTINCT question_id)"] || 0;
   const totalCorrect = db.prepare("SELECT COUNT(DISTINCT question_id) FROM answer_records WHERE user_id = ? AND node_id = ? AND is_correct = 1").get(userId, nodeId)["COUNT(DISTINCT question_id)"] || 0;
   const totalNodeQuestions = db.prepare("SELECT COUNT(*) FROM question_bank_items WHERE node_id = ?").get(nodeId)["COUNT(*)"] || 0;
-  const result = evaluateMastery(allAnswers, stats.bkt_p_know, totalDistinct, totalCorrect, totalNodeQuestions);
+  const result = evaluateMastery(weightedAnswers, stats.bkt_p_know, totalDistinct, totalCorrect, totalNodeQuestions);
 
   // 计算下一难度
   let nextDifficulty = stats.current_difficulty || 2;

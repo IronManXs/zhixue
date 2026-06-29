@@ -52,6 +52,7 @@
       </div>
       <button class="btn btn-primary" id="btnAnswer" onclick="startAnswer()">开 始 答 题</button>
       <button class="btn btn-accent" id="btnAiAssist" onclick="startAiAssist()" style="display:none">AI 帮加练</button>
+      <button class="btn btn-review" id="btnReview" onclick="showReview()" style="display:none">答题回顾</button>
     </div>
   </div>
 
@@ -90,6 +91,22 @@
         <button class="btn btn-accent" id="feedbackAiBtn" onclick="closeFeedback();startAiAssist()" style="display:none">AI 帮加练</button>
         <button class="btn btn-ghost" onclick="closeFeedback()">返回星空</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 答题回顾弹窗 -->
+  <div class="modal-overlay" id="reviewModal" style="display:none" onclick="if(event.target===this)closeReview()">
+    <div class="glass" style="padding:20px 24px;border-radius:var(--radius-xl);max-width:700px;width:92%;max-height:80vh;overflow-y:auto">
+      <div style="font-size:15px;font-weight:600;margin-bottom:12px">📖 答题回顾</div>
+      <div id="reviewBody">
+        <div style="font-size:13px;color:var(--text-dim)">加载中...</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:14px">
+        <button class="btn btn-ghost" id="reviewPrev" onclick="reviewNav(-1)" style="font-size:13px">← 上一题</button>
+        <span id="reviewPage" style="font-size:12px;color:var(--text-dim);align-self:center"></span>
+        <button class="btn btn-ghost" id="reviewNext" onclick="reviewNav(1)" style="font-size:13px">下一题 →</button>
+      </div>
+      <div style="text-align:right;margin-top:10px"><button class="btn btn-ghost" onclick="closeReview()" style="font-size:12px">关闭</button></div>
     </div>
   </div>
 

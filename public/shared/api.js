@@ -77,7 +77,7 @@ async function request(path, options = {}) {
     throw new Error('网络请求失败，请检查网络连接');
   }
 
-  if (res.status === 401) {
+  if (res.status === 401 && !path.startsWith('/auth/')) {
     clearToken();
     window.location.href = '/login.html?reason=expired';
     throw new Error('登录已过期，请重新登录');
@@ -159,6 +159,9 @@ const student = {
 
   /** 获取节点统计 */
   nodeStats: (nodeId) => request(`/student/nodes/${nodeId}/stats`),
+
+  /** 答题回顾 */
+  reviewQuestions: (nodeId) => request(`/student/nodes/${nodeId}/review`),
 
   /** 设置节点出题难度 */
   setDifficulty: (nodeId, difficulty) => request('/student/nodes/' + nodeId + '/set-difficulty', {
@@ -298,6 +301,39 @@ const teacher = {
 
   /** 阶段统计 — 单个学生详情 */
   phaseStudentDetail: (classId, studentId) => request(`/teacher/classes/${classId}/phase/student/${studentId}`),
+};
+
+/* ===== 管理员 API ===== */
+
+const admin = {
+  /** API 密钥是否已配置 */
+  apiKeyStatus: () => request('/admin/settings/api-key/status'),
+
+  /** 保存 API 密钥 */
+  saveApiKey: (apiKey) => request('/admin/settings/api-key', {
+    method: 'POST',
+    body: JSON.stringify({ apiKey }),
+  }),
+
+  /** 教师列表 */
+  teachers: () => request('/admin/teachers'),
+
+  /** 创建教师 */
+  createTeacher: (data) => request('/admin/teachers', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  /** 启用/禁用教师 */
+  toggleTeacher: (teacherId) => request(`/admin/teachers/${teacherId}/toggle-status`, {
+    method: 'PUT',
+  }),
+
+  /** 修改管理员密码 */
+  changePassword: (oldPassword, newPassword) => request('/admin/password', {
+    method: 'PUT',
+    body: JSON.stringify({ oldPassword, newPassword }),
+  }),
 };
 
 /* ===== 登出 ===== */

@@ -180,10 +180,6 @@ router.get('/maps', (req, res) => {
   if (req.user.role === 'admin') {
     maps = db.prepare('SELECT * FROM knowledge_maps ORDER BY created_at DESC').all();
   } else {
-    const managedIds = JSON.parse(req.user.managedClassIds || '[]');
-    if (managedIds.length === 0) {
-      return res.json([]);
-    }
     // teacher 只能看到自己创建的地图
     maps = db.prepare(`
       SELECT km.* FROM knowledge_maps km
@@ -715,7 +711,9 @@ router.get('/tasks', (req, res) => {
       ORDER BY t.created_at DESC
     `).all();
   } else {
-    const managedIds = JSON.parse(req.user.managedClassIds || '[]');
+    // 从数据库读取最新的 managed_class_ids（JWT 可能过期）
+    const userRow = db.prepare('SELECT managed_class_ids FROM users WHERE id = ?').get(req.user.id);
+    const managedIds = JSON.parse(userRow?.managed_class_ids || '[]');
     if (managedIds.length === 0) return res.json([]);
     const ph = managedIds.map(() => '?').join(',');
     tasks = db.prepare(`
@@ -743,9 +741,10 @@ router.post('/tasks', (req, res) => {
     return res.status(400).json({ error: '请选择班级、知识地图和截止时间' });
   }
 
-  // 校验班级存在且归属教师管理
+  // 校验班级存在且归属教师管理（从数据库读取最新 managed_class_ids，JWT 可能过期）
   if (req.user.role !== 'admin') {
-    const managedIds = JSON.parse(req.user.managedClassIds || '[]');
+    const userRow = db.prepare('SELECT managed_class_ids FROM users WHERE id = ?').get(req.user.id);
+    const managedIds = JSON.parse(userRow?.managed_class_ids || '[]');
     if (!managedIds.includes(Number(classId))) {
       return res.status(403).json({ error: '无权管理该班级' });
     }

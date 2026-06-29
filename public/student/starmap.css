@@ -324,3 +324,23 @@
   border-color:var(--accent-blue);
   color:var(--accent-blue);
 }
+
+/* 答题回顾按钮 */
+.btn-review {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 24px;
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--accent-blue);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+.btn-review:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
+}
